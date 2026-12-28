@@ -111,12 +111,23 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     ass.write_text(header + "".join(f"Dialogue: 0,{timestamp(a,True)},{timestamp(b,True)},Default,,0,0,0,,{safe(t)}\n" for a,b,t in rows), encoding="utf-8")
     srt.write_text("".join(f"{i}\n{timestamp(a)} --> {timestamp(b)}\n{t}\n\n" for i,(a,b,t) in enumerate(rows,1)), encoding="utf-8")
 
-def synthesize(script, output):
+def synthesize(script, output, voice=""):
     if shutil.which("say"):
         output = output.with_suffix(".aiff")
-        run(["say", "-o", str(output), "--", script])
+        if not voice and re.search(r"[\u0600-\u06ff]", script):
+            voices = run(["say", "-v", "?"], timeout=10)
+            for line in voices.splitlines():
+                match = re.match(r"^(.+?)\s+ar_[A-Z]+\s+#", line)
+                if match:
+                    voice = match.group(1).strip()
+                    break
+            if not voice:
+                raise RuntimeError("Install an Arabic system voice in macOS Accessibility settings, or upload narration.")
+        options = ["-v", voice] if voice else []
+        run(["say", *options, "-o", str(output), "--", script])
     elif shutil.which("espeak-ng") or shutil.which("espeak"):
-        run([shutil.which("espeak-ng") or shutil.which("espeak"), "-w", str(output), script])
+        lang = "ar" if re.search(r"[\u0600-\u06ff]", script) else "en"
+        run([shutil.which("espeak-ng") or shutil.which("espeak"), "-v", voice or lang, "-w", str(output), script])
     else:
         raise RuntimeError("Local text-to-speech requires macOS say or eSpeak. Upload narration instead.")
     return output

@@ -1,8 +1,13 @@
 # OpenShorts Studio
 
-A lightweight, open-source toolkit for turning original scripts and user-provided media into vertical short-form videos. Render locally without a cloud API, an account or a subscription. Optional audio recognition uses AudD.
+An open-source toolkit for turning original scripts into procedural 3D animated stories and vertical short-form videos. All characters, scenes, lighting and animation are generated from code; no AI image, video, or music API is needed. Render locally without a cloud API, an account or a subscription. Optional audio recognition uses AudD.
 
 ## Features
+
+- Procedural 3D storytelling editor: build storyboards from Arabic or English script text, edit scene order and duration, choose original locations, one or two block characters, gestures, and camera shots.
+- Four original scenes (old town, desert village, forest, interior), four actions and four camera framings.
+- Preview generated scene framing; render animated scenes, captions and optional local narration, with optional uploaded background vocals and volume/low-pass controls.
+- Save and reopen storyboard JSON projects; audio files must be selected again.
 
 - Local browser-based editor and command-line interface.
 - Vertical 720 × 1280 or 1080 × 1920 MP4 export.
@@ -13,7 +18,7 @@ A lightweight, open-source toolkit for turning original scripts and user-provide
 - Optional AudD audio recognition for user-provided files.
 - Local export directory; no automatic publishing or media downloading.
 
-This is an initial release. It does not include an LLM or speech recognition. Captions use approximate timing proportional to word count; review the exported video before publishing. Speech length determines the duration when narration is supplied.
+The procedural animation renderer does not include an LLM, AI asset generation, speech recognition, or automatic understanding of the story. Storyboarding splits text by lines and punctuation and suggests scene settings using simple Arabic and English keywords; review and adjust the scene settings yourself. Captions use approximate timing proportional to word count; review the exported video before publishing. Speech length determines the duration when narration is supplied.
 
 ## Getting started
 
@@ -37,13 +42,27 @@ sudo apt install espeak-ng
 
 On Windows, install Python and an FFmpeg build with libass support, then add both to PATH. Uploaded voiceovers work without a separate text-to-speech tool.
 
-Clone or download the repository, open a terminal in its folder, and run:
+Clone or download the repository and open a terminal in its folder. For the 3D editor, install the single Python dependency in an isolated environment and launch:
 
 ```sh
-python3 app.py
+sh setup.sh
 ```
 
-On Windows, use `py app.py` if `python3` is unavailable. The local editor opens automatically. Enter a script, add your own media, choose settings, and click **Render MP4**. Exported files are also saved in `exports/`.
+This creates `.venv`, installs Pillow, and opens the editor. After setup, start it with `.venv/bin/python app.py`. On Windows, use `py -m venv .venv`, `.venv\Scripts\python -m pip install -r requirements.txt`, then `.venv\Scripts\python app.py`. The classic editor remains available without Pillow at `/classic`.
+
+### Create an animated story
+
+1. Write your original story in Arabic or English, then click **Build storyboard**.
+2. Edit scene text, scene durations (1–60 seconds each, maximum 180 seconds total), camera framing, characters and action. Reorder, duplicate or remove scenes.
+3. Choose local text-to-speech, upload a voice recording, or export silently. On macOS, install an Arabic system voice in Accessibility settings if it is missing; optional voice name overrides automatic selection. On Linux, eSpeak NG provides local speech.
+4. Optionally upload authorized vocals or ambience, adjust its level and muffle it. The application does not obtain or generate music.
+5. Choose the export resolution and words per caption (1–2 gives fast-paced captions), preview a selected shot, then click **Render animated MP4**. Rendering takes time on longer projects; keep the browser tab open.
+
+The animation engine uses 3D polygon projection and directional shading, not a full physically based renderer. Character gestures are procedural, not phoneme-level lip sync. Narration duration scales all scene weights; captions are word-proportional, not perfectly speech-aligned. Save projects as JSON for editing later (media files are not embedded). Exported MP4 and SRT are saved to `exports/`.
+
+### Classic media editor
+
+Choose **Media editor** in the top navigation to open the classic editor. Enter a script, add your own media, choose settings, and click **Render MP4**. Exported files are also saved in `exports/`.
 
 Use assets you own or have permission to use. The tool intentionally does not fetch copyrighted media or publish to YouTube on your behalf.
 
@@ -64,9 +83,10 @@ Use `--tts` for offline narration on supported systems. Run `python3 shorts.py -
 
 ## Development
 
-No third-party Python packages required.
+Install Pillow for 3D animation tests; classic mode uses Python’s standard library.
 
 ```sh
+python3 -m pip install -r requirements.txt
 python3 -m unittest discover -s tests -v
 ```
 
