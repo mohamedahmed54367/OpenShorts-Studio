@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local OpenShorts exports
+exports/
+*.mp4
+*.srt
+.DS_Store
