@@ -25,8 +25,42 @@ def run(args, cwd=None, timeout=600):
         raise RuntimeError(result.stderr[-1800:] or "Rendering failed.")
     return result.stdout
 
-def duration_of(path):
-    return float(run([require("ffprobe"), "-v", "error", "-show_entries", "format=duration",
+def subtitle_filter(ffmpeg):
+    """Return a supported libass filter name, if this build has one."""
+    listing = run([ffmpeg, "-hide_banner", "-filters"], timeout=15)
+    names = set(re.findall(r"^\s*[.A-Z]+\s+(ass|subtitles)\s+", listing, re.MULTILINE))
+    return "ass" if "ass" in names else "subtitles" if "subtitles" in names else None
+
+def find_renderer():
+    """Try the default FFmpeg, then Homebrew's keg-only full build."""
+    candidates = [shutil.which("ffmpeg")]
+    brew = shutil.which("brew")
+    if brew:
+        try:
+            prefix = run([brew, "--prefix", "ffmpeg-full"], timeout=15).strip()
+            if prefix:
+                candidates.append(str(Path(prefix) / "bin" / "ffmpeg"))
+        except (RuntimeError, OSError, subprocess.TimeoutExpired):
+            pass
+    for candidate in dict.fromkeys(candidates):
+        if not candidate or not Path(candidate).is_file():
+            continue
+        try:
+            name = subtitle_filter(candidate)
+            if name:
+                return candidate, name
+        except (RuntimeError, OSError, subprocess.TimeoutExpired):
+            continue
+    raise RuntimeError(
+        "FFmpeg with libass subtitle support is required. On macOS, run "
+        "'brew install ffmpeg-full', then restart OpenShorts Studio. "
+        "On other systems install an FFmpeg build with libass enabled."
+    )
+
+def duration_of(path, ffmpeg=None):
+    sibling = Path(ffmpeg).with_name("ffprobe") if ffmpeg else None
+    probe = str(sibling) if sibling and sibling.is_file() else require("ffprobe")
+    return float(run([probe, "-v", "error", "-show_entries", "format=duration",
                       "-of", "default=noprint_wrappers=1:nokey=1", str(path)]).strip())
 
 def captions(script, duration, words_per_card=6):
@@ -109,13 +143,13 @@ def render(script, output, duration=30, background=None, narration=None, tts=Fal
     captions(script, duration, words_per_card)
     output.parent.mkdir(parents=True, exist_ok=True)
     width, height = resolution, resolution * 16 // 9
-    ffmpeg = require("ffmpeg")
+    ffmpeg, caption_filter = find_renderer()
     with tempfile.TemporaryDirectory(prefix="openshorts-") as tmp:
         tmp = Path(tmp)
         if tts:
             narration = synthesize(script, tmp / "voice.wav")
         if narration:
-            duration = duration_of(narration)
+            duration = duration_of(narration, ffmpeg)
         rows = captions(script, duration, words_per_card)
         write_captions(rows, tmp / "captions.ass", tmp / "captions.srt", width, height)
         args = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-nostdin"]
@@ -131,7 +165,7 @@ def render(script, output, duration=30, background=None, narration=None, tts=Fal
             resize = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
         else:
             resize = f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color={THEMES[theme]}"
-        video = f"{resize},setsar=1,fps=30,subtitles=captions.ass"
+        video = f"{resize},setsar=1,fps=30,{caption_filter}=filename=captions.ass"
         rendered = tmp / "render.mp4"
         args += ["-map", "0:v:0", "-vf", video]
         if narration:

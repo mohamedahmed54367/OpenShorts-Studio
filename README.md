@@ -21,8 +21,10 @@ Install **Python 3.10+** and **FFmpeg** (including ffprobe, libx264 and libass).
 **macOS** (with Homebrew):
 
 ```sh
-brew install python ffmpeg
+brew install python ffmpeg-full
 ```
+
+Homebrew's regular `ffmpeg` build may not include the required subtitle filter. OpenShorts automatically detects an installed `ffmpeg-full` even when it is not on PATH. If you already installed regular FFmpeg, you can keep it.
 
 **Ubuntu/Debian**:
 
