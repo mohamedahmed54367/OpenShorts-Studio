@@ -1,7 +1,8 @@
-"""Open the local editing interface. No cloud services required."""
+"""Open the local editing interface, with optional AudD recognition."""
 from __future__ import annotations
 import base64
 import json
+import os
 import secrets
 import tempfile
 import uuid
@@ -10,6 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 from shorts import render, metadata, IMAGE_EXTS, VIDEO_EXTS, AUDIO_EXTS
+
+from audd import recognize_file, RecognitionError
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "exports"
@@ -67,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404,{"error":"Not found"})
 
     def do_POST(self):
-        if self.path != "/render" or self.headers.get("X-Studio-Token") != TOKEN:
+        if self.path not in ("/render", "/recognize") or self.headers.get("X-Studio-Token") != TOKEN:
             return self.reply(403,{"error":"Invalid request."})
         try:
             length = int(self.headers.get("Content-Length","0"))
@@ -76,6 +79,13 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             with tempfile.TemporaryDirectory() as temp:
                 temp = Path(temp)
+                if self.path == "/recognize":
+                    media = save_asset(data.get("media"), AUDIO_EXTS|VIDEO_EXTS, temp, "sample")
+                    if media is None:
+                        raise RecognitionError("Choose an audio or video file.")
+                    result = recognize_file(media, data.get("api_token") or os.environ.get("AUDD_API_TOKEN", ""),
+                                            data.get("start", 0))
+                    return self.reply(200, {"match": result})
                 background = save_asset(data.get("background"),IMAGE_EXTS|VIDEO_EXTS,temp,"background")
                 narration = save_asset(data.get("narration"),AUDIO_EXTS,temp,"narration")
                 identifier = str(uuid.uuid4())
@@ -85,8 +95,11 @@ class Handler(BaseHTTPRequestHandler):
                      int(data.get("words",6)),int(data.get("resolution",720)))
                 self.reply(200,{"video":"/exports/"+output.name,"captions":"/exports/"+output.with_suffix(".srt").name,
                     "duration":result["duration"],"metadata":metadata(data.get("topic",""),data["script"])})
+        except RecognitionError as exc:
+            self.reply(400, {"error": str(exc)})
         except Exception as exc:
-            self.reply(400,{"error":str(exc)})
+            # Never echo unexpected recognition errors: they may include request data.
+            self.reply(400, {"error": "Unable to identify audio." if self.path == "/recognize" else str(exc)})
 
 def main():
     server = ThreadingHTTPServer(("127.0.0.1",0),Handler)

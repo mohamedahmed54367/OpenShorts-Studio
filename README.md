@@ -1,6 +1,6 @@
 # OpenShorts Studio
 
-A lightweight, open-source toolkit for turning original scripts and user-provided media into vertical short-form videos. Render locally without a cloud API, an account or a subscription.
+A lightweight, open-source toolkit for turning original scripts and user-provided media into vertical short-form videos. Render locally without a cloud API, an account or a subscription. Optional audio recognition uses AudD.
 
 ## Features
 
@@ -10,6 +10,7 @@ A lightweight, open-source toolkit for turning original scripts and user-provide
 - Burned-in captions and separate SRT files.
 - Optional uploaded narration or offline text-to-speech (macOS `say` or Linux eSpeak).
 - Editable YouTube metadata suggestions generated from your title and script.
+- Optional AudD audio recognition for user-provided files.
 - Local export directory; no automatic publishing or media downloading.
 
 This is an initial release. It does not include an LLM or speech recognition. Captions use approximate timing proportional to word count; review the exported video before publishing. Speech length determines the duration when narration is supplied.
@@ -45,6 +46,12 @@ python3 app.py
 On Windows, use `py app.py` if `python3` is unavailable. The local editor opens automatically. Enter a script, add your own media, choose settings, and click **Render MP4**. Exported files are also saved in `exports/`.
 
 Use assets you own or have permission to use. The tool intentionally does not fetch copyrighted media or publish to YouTube on your behalf.
+
+## Optional audio recognition
+
+Get an API token from [AudD](https://audd.io/). In the local editor, scroll to **Identify audio**, select an audio or video file you have permission to upload, choose a start time in seconds, and enter your API token. Click **Identify audio** to send up to 12 seconds of extracted audio to the AudD recognition endpoint. Requests may consume your AudD quota. A match is not guaranteed, especially with overlapping narration or an unindexed nasheed.
+
+The token is used for that request only and is not saved to disk or GitHub. Alternatively, configure the `AUDD_API_TOKEN` environment variable locally before starting the editor. Temporary files are deleted after the request. Rendering still works offline and does not contact AudD.
 
 ## Command-line usage
 
