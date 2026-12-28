@@ -6,6 +6,7 @@ An open-source toolkit for turning original scripts into procedural 3D animated 
 
 - Procedural 3D storytelling editor: build storyboards from Arabic or English script text, edit scene order and duration, choose original locations, one or two block characters, gestures, and camera shots.
 - Four original scenes (old town, desert village, forest, interior), four actions and four camera framings.
+- Two interchangeable rendering engines: lightweight CPU polygon rendering, or optional Blender Studio 3D with beveled geometry, depth-tested studio lighting, contact shadows, cavity shading, and antialiasing.
 - Preview generated scene framing; render animated scenes, captions and optional local narration, with optional uploaded background vocals and volume/low-pass controls.
 - Save and reopen storyboard JSON projects; audio files must be selected again.
 
@@ -50,6 +51,12 @@ sh setup.sh
 
 This creates `.venv`, installs Pillow, and opens the editor. After setup, start it with `.venv/bin/python app.py`. On Windows, use `py -m venv .venv`, `.venv\Scripts\python -m pip install -r requirements.txt`, then `.venv\Scripts\python app.py`. The classic editor remains available without Pillow at `/classic`.
 
+### Optional Studio 3D renderer
+
+For more polished visuals, install the free [Blender desktop application](https://www.blender.org/download/) (4.2 or later). On macOS, place Blender in Applications; the editor detects it automatically. On Linux and Windows, add the Blender executable to PATH, or set the `OPENSHORTS_BLENDER` environment variable to its executable's absolute path.
+
+In the Export panel, choose **Studio 3D · Blender**. The preview and final video both use the same Blender renderer. The entire scene is built from original Python-generated meshes and animated transforms; no external models, AI services, or subscriptions are required. Blender Workbench uses true 3D depth, bevels, studio lighting, material colors, shadows and cavity shading. It is not photorealistic and may render substantially slower than Fast mode; start with a short scene. Studio renders at 12 animation frames per second and exports at 24 fps to keep local render times manageable. On systems without Blender, the Fast renderer remains available. Blender is an optional separately licensed application.
+
 ### Create an animated story
 
 1. Write your original story in Arabic or English, then click **Build storyboard**.
@@ -58,7 +65,7 @@ This creates `.venv`, installs Pillow, and opens the editor. After setup, start 
 4. Optionally upload authorized vocals or ambience, adjust its level and muffle it. The application does not obtain or generate music.
 5. Choose the export resolution and words per caption (1–2 gives fast-paced captions), preview a selected shot, then click **Render animated MP4**. Rendering takes time on longer projects; keep the browser tab open.
 
-The animation engine uses 3D polygon projection and directional shading, not a full physically based renderer. Character gestures are procedural, not phoneme-level lip sync. Narration duration scales all scene weights; captions are word-proportional, not perfectly speech-aligned. Save projects as JSON for editing later (media files are not embedded). Exported MP4 and SRT are saved to `exports/`.
+Fast mode uses 3D polygon projection and directional shading. Studio mode uses Blender Workbench for depth-tested geometry and studio lighting, not a physically based cinematic renderer. Character gestures are procedural, not phoneme-level lip sync. Narration duration scales all scene weights; captions are word-proportional, not perfectly speech-aligned. Save projects as JSON for editing later (media files are not embedded). Exported MP4 and SRT are saved to `exports/`.
 
 ### Classic media editor
 
@@ -80,6 +87,8 @@ python3 shorts.py --script example.txt --background footage.mp4 --narration voic
 ```
 
 Use `--tts` for offline narration on supported systems. Run `python3 shorts.py --help` for all options.
+
+See [rendering architecture and contribution opportunities](docs/architecture.md) for implementation details.
 
 ## Development
 

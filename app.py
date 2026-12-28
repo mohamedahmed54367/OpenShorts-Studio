@@ -14,6 +14,7 @@ from shorts import render, metadata, IMAGE_EXTS, VIDEO_EXTS, AUDIO_EXTS
 
 from audd import recognize_file, RecognitionError
 from animation import preview, render_animation
+from studio3d import find_blender
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "exports"
@@ -53,6 +54,8 @@ class Handler(BaseHTTPRequestHandler):
             page = "story.html" if path == "/" else "index.html"
             body = (ROOT/"web"/page).read_text().replace("__TOKEN__",TOKEN)
             self.reply(200,body.encode(),"text/html; charset=utf-8")
+        elif path == "/capabilities":
+            self.reply(200,{"studio":bool(find_blender())})
         elif path.startswith("/exports/"):
             filename = path.removeprefix("/exports/")
             # Export names are random UUIDs. Never accept an arbitrary local path.
@@ -80,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Project too large. Use smaller media files.")
             data = json.loads(self.rfile.read(length))
             if self.path == "/preview":
-                return self.reply(200, preview(data["scene"]), "image/png")
+                return self.reply(200, preview(data["scene"],data.get("renderer","fast")), "image/png")
             with tempfile.TemporaryDirectory() as temp:
                 temp = Path(temp)
                 if self.path == "/recognize":
@@ -97,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
                     result = render_animation(data["scenes"], output, narration,
                                 bool(data.get("tts")), bed, float(data.get("volume", .14)),
                                 bool(data.get("muffle", True)), int(data.get("words", 2)),
-                                int(data.get("resolution", 720)), str(data.get("voice", "")))
+                                int(data.get("resolution", 720)), str(data.get("voice", "")), data.get("renderer","fast"))
                     script = "\n".join(s["text"] for s in data["scenes"])
                     return self.reply(200, {"video": "/exports/" + output.name,
                             "captions": "/exports/" + output.with_suffix(".srt").name,

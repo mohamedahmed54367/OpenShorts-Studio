@@ -278,14 +278,19 @@ def render_frame(scene,t=0,width=540):
     for _,pts,color in sorted(faces,key=lambda x:x[0],reverse=True): d.polygon(pts,fill=color)
     return im
 
-def preview(scene):
+def preview(scene, renderer="fast"):
     scene=validate_scenes([scene])[0]
+    if renderer=="studio":
+        from studio3d import studio_preview
+        return studio_preview(scene)
+    if renderer!="fast":raise ValueError("Choose Fast or Studio renderer.")
     image=render_frame(scene,.7,360)
     out=io.BytesIO();image.save(out,format="PNG");return out.getvalue()
 
 def render_animation(scenes, output, narration=None, tts=False, bed=None, volume=.14,
-                     muffle=True, words=2, resolution=720, voice=""):
+                     muffle=True, words=2, resolution=720, voice="", renderer="fast"):
     scenes=validate_scenes(scenes)
+    if renderer not in ("fast","studio"):raise ValueError("Choose Fast or Studio renderer.")
     if resolution not in (720,1080) or not 1<=int(words)<=12:
         raise ValueError("Choose a supported resolution and caption size.")
     volume=float(volume)
@@ -307,28 +312,32 @@ def render_animation(scenes, output, narration=None, tts=False, bed=None, volume
             local=captions(scene["text"],max(1,b-a),int(words))
             rows.extend((a+x*(b-a)/max(1,b-a),a+y*(b-a)/max(1,b-a),text) for x,y,text in local)
         write_captions(rows,tmp/"captions.ass",tmp/"captions.srt",resolution,resolution*16//9)
-        command=[ffmpeg,"-hide_banner","-loglevel","error","-y","-f","rawvideo","-pixel_format","rgb24",
-                 "-video_size",f"{width}x{height}","-framerate",str(FPS),"-i","pipe:0",
-                 "-an","-c:v","libx264","-preset","veryfast","-crf","19","-pix_fmt","yuv420p",str(tmp/"base.mp4")]
-        with open(tmp/"encoder.log","w+b") as errors:
-            process=subprocess.Popen(command,stdin=subprocess.PIPE,stderr=errors)
-            try:
-                current=0
-                for frame in range(math.ceil(duration*FPS)):
-                    t=frame/FPS
-                    while current<len(timeline)-1 and t>=timeline[current][1]:current+=1
-                    a,_,scene=timeline[current]
-                    process.stdin.write(render_frame(scene,t-a,width).tobytes())
-                process.stdin.close()
-                if process.wait(timeout=60): raise RuntimeError("FFmpeg could not encode the animation.")
-            except BaseException:
-                if process.poll() is None:process.kill()
-                process.wait()
-                raise
+        if renderer=="studio":
+            from studio3d import render_studio
+            render_studio(timeline,tmp,ffmpeg,width=width,fps=12)
+        else:
+            command=[ffmpeg,"-hide_banner","-loglevel","error","-y","-f","rawvideo","-pixel_format","rgb24",
+                     "-video_size",f"{width}x{height}","-framerate",str(FPS),"-i","pipe:0",
+                     "-an","-c:v","libx264","-preset","veryfast","-crf","19","-pix_fmt","yuv420p",str(tmp/"base.mp4")]
+            with open(tmp/"encoder.log","w+b") as errors:
+                process=subprocess.Popen(command,stdin=subprocess.PIPE,stderr=errors)
+                try:
+                    current=0
+                    for frame in range(math.ceil(duration*FPS)):
+                        t=frame/FPS
+                        while current<len(timeline)-1 and t>=timeline[current][1]:current+=1
+                        a,_,scene=timeline[current]
+                        process.stdin.write(render_frame(scene,t-a,width).tobytes())
+                    process.stdin.close()
+                    if process.wait(timeout=60): raise RuntimeError("FFmpeg could not encode the animation.")
+                except BaseException:
+                    if process.poll() is None:process.kill()
+                    process.wait()
+                    raise
         args=[ffmpeg,"-hide_banner","-loglevel","error","-y","-nostdin","-i",str(tmp/"base.mp4")]
         if narration:args+=["-i",str(narration)]
         if bed:args+=["-stream_loop","-1","-i",str(bed)]
-        filters=[f"[0:v]scale={resolution}:{resolution*16//9}:flags=lanczos,setsar=1,{cf}=filename=captions.ass[v]"]
+        filters=[f"[0:v]scale={resolution}:{resolution*16//9}:flags=lanczos,setsar=1,fps={FPS},{cf}=filename=captions.ass[v]"]
         if bed:
             bi=2 if narration else 1
             filters.append(f"[{bi}:a]volume={volume}"+(",lowpass=f=1600" if muffle else "")+"[bed]")
