@@ -5,7 +5,7 @@ OpenShorts Studio is a local-first, script-to-video editor with no hosted servic
 - `web/story.html`: rule-based storyboard, editable scene controls, JSON project files, and render/preview requests.
 - `app.py`: loopback-only HTTP server with a per-process request token and private temporary upload directories.
 - `animation.py`: scene validation, timing, original procedural meshes, Python/Pillow fast renderer and shared FFmpeg export pipeline.
-- `studio3d.py`: optional local Blender executable discovery, manifests, shot duration quantization, and MP4 concatenation.
+- `studio3d.py`: optional local Blender executable discovery, manifests, shot duration quantization, external FFmpeg encoding of PNG frame sequences, and MP4 concatenation.
 - `studio_scene.py`: Blender Python code for bevelled environment meshes, articulated characters, animated cameras and Workbench lighting.
 - `shorts.py`: captions, Arabic-capable system speech selection, FFmpeg capability discovery and classic media editor.
 

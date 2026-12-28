@@ -48,11 +48,29 @@ def render_studio(timeline,folder,ffmpeg,width=540,fps=24):
     for i,(a,b,scene) in enumerate(timeline):
         start=math.ceil(a*fps-1e-8);end=math.ceil(b*fps-1e-8)
         if end<=start:continue
-        shots.append({"scene":scene,"frames":end-start,"output":str(folder/f"shot-{i:02d}.mp4")})
+        frames_dir=folder/f"frames-{i:02d}"
+        frames_dir.mkdir()
+        shots.append({"scene":scene,"frames":end-start,"frames_dir":str(frames_dir),
+                      "output":str(folder/f"shot-{i:02d}.mp4")})
     if not shots:raise ValueError("No frames to render.")
     invoke({"mode":"animation","width":width,"fps":fps,"shots":shots},folder,7200)
+    # Encode via the already-validated external FFmpeg rather than Blender's
+    # version-dependent built-in movie encoder. Discard images after each shot.
     for shot in shots:
-        if not Path(shot["output"]).is_file():raise RuntimeError("Blender did not produce all animation shots.")
+        frames_dir=Path(shot["frames_dir"])
+        if not (frames_dir/"frame-0001.png").is_file() or not (frames_dir/f"frame-{shot['frames']:04d}.png").is_file():
+            raise RuntimeError("Blender did not produce all animation frames.")
+        try:
+            subprocess.run([ffmpeg,"-hide_banner","-loglevel","error","-y","-nostdin",
+                            "-framerate",str(fps),"-start_number","1",
+                            "-i",str(frames_dir/"frame-%04d.png"),"-frames:v",str(shot["frames"]),
+                            "-an","-c:v","libx264","-preset","veryfast","-crf","19",
+                            "-pix_fmt","yuv420p",shot["output"]],check=True,timeout=180)
+        except (OSError,subprocess.SubprocessError) as exc:
+            raise RuntimeError("FFmpeg could not encode Blender's image frames.") from exc
+        if not Path(shot["output"]).is_file():
+            raise RuntimeError("FFmpeg did not produce the expected animation shot.")
+        shutil.rmtree(frames_dir)
     # Filenames are generated internally, relative to this directory.
     concat=folder/"shots.txt"
     concat.write_text("".join("file '"+Path(s["output"]).name+"'\n" for s in shots),encoding="utf-8")

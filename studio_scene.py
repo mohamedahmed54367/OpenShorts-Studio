@@ -19,10 +19,7 @@ def material(rgb):
         return c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4
     m=bpy.data.materials.new("Color "+"-".join(map(str,key)))
     m.diffuse_color=tuple(min(1,.022+linear(x)*1.18) for x in key)+(1,)
-    m.use_nodes=True
-    shader=m.node_tree.nodes.get("Principled BSDF")
-    shader.inputs["Base Color"].default_value=m.diffuse_color
-    shader.inputs["Roughness"].default_value=.65
+    # Workbench uses diffuse_color directly; no shader nodes are needed.
     MATERIALS[key]=m
     return m
 
@@ -201,8 +198,12 @@ def main():
             scene.frame_set(1);scene.render.image_settings.file_format="PNG";scene.render.filepath=payload["output"]
             bpy.ops.render.render(write_still=True)
         else:
-            scene.render.image_settings.file_format="FFMPEG";scene.render.ffmpeg.format="MPEG4"
-            scene.render.ffmpeg.codec="H264";scene.render.ffmpeg.constant_rate_factor="HIGH"
-            scene.render.filepath=shot["output"];scene.render.use_file_extension=True
+            # PNG is available in Blender builds without integrated video encoding,
+            # including versions where FFMPEG is not an image_settings enum.
+            scene.render.image_settings.file_format="PNG"
+            scene.render.image_settings.color_mode="RGB"
+            scene.render.image_settings.compression=15
+            scene.render.filepath=str(Path(shot["frames_dir"])/"frame-")
+            scene.render.use_file_extension=True
             bpy.ops.render.render(animation=True)
 if __name__=="__main__":main()
